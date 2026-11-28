@@ -223,3 +223,7 @@ def render_triage_result_view(result: Dict[str, Any]) -> None:
     # Raw Result Accordion
     with st.expander("📄 View Full JSON Schema Payload"):
         st.json(result)
+
+
+# Alias for backwards compatibility
+render_triage_result_card = render_triage_result_view

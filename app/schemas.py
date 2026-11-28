@@ -129,3 +129,141 @@ class ErrorResponse(BaseModel):
     status_code: int = Field(description="HTTP status code")
     timestamp: str = Field(default_factory=lambda: datetime.utcnow().isoformat() + "Z")
     path: Optional[str] = Field(default=None, description="Requested endpoint path")
+
+
+# ==============================================================================
+# Phase 7: GitHub REST API Integration Schemas
+# ==============================================================================
+
+class GitHubRepoValidateRequest(BaseModel):
+    """Input payload to validate a GitHub repository URL or slug."""
+    repo_url: str = Field(
+        min_length=1,
+        max_length=300,
+        description="GitHub repository URL or 'owner/repo' identifier",
+        examples=["https://github.com/pallets/flask", "pallets/flask"]
+    )
+
+
+class GitHubRepoInfoResponse(BaseModel):
+    """Repository information retrieved from GitHub REST API."""
+    owner: str
+    name: str
+    full_name: str
+    html_url: str
+    description: Optional[str] = None
+    open_issues_count: int = 0
+    stars_count: int = 0
+    forks_count: int = 0
+    language: Optional[str] = None
+    is_private: bool = False
+    default_branch: str = "main"
+    topics: List[str] = Field(default_factory=list)
+
+
+class GitHubFetchIssuesRequest(BaseModel):
+    """Input payload to fetch real issues from a GitHub repository."""
+    repo_url: str = Field(
+        min_length=1,
+        max_length=300,
+        description="GitHub repository URL or 'owner/repo' identifier",
+        examples=["https://github.com/pallets/flask"]
+    )
+    state: Optional[str] = Field(
+        default="open",
+        description="Issue state filter ('open', 'closed', or 'all')",
+        examples=["open"]
+    )
+    max_issues: Optional[int] = Field(
+        default=30,
+        ge=1,
+        le=100,
+        description="Maximum issues to retrieve (1 to 100)",
+        examples=[30]
+    )
+    labels: Optional[List[str]] = Field(
+        default=None,
+        description="Optional list of label names to filter by",
+        examples=[["bug"]]
+    )
+    since: Optional[str] = Field(
+        default=None,
+        description="Optional ISO 8601 date filter (e.g. '2026-01-01T00:00:00Z')",
+        examples=["2026-01-01T00:00:00Z"]
+    )
+
+
+class GitHubIssueItem(BaseModel):
+    """Standardized representation of a fetched GitHub issue."""
+    id: Optional[int] = None
+    number: Optional[int] = None
+    repository: str
+    title: str
+    body: str = ""
+    state: str = "open"
+    labels: List[str] = Field(default_factory=list)
+    author: str = "unknown"
+    assignees: List[str] = Field(default_factory=list)
+    comments_count: int = 0
+    milestone: Optional[str] = None
+    html_url: str
+    created_at: str = ""
+    updated_at: Optional[str] = ""
+    closed_at: Optional[str] = None
+
+
+class GitHubFetchIssuesResponse(BaseModel):
+    """Response containing fetched issues from GitHub repository."""
+    repository: str
+    total_fetched: int
+    issues: List[GitHubIssueItem]
+
+
+class GitHubRepoTriageItem(BaseModel):
+    """Paired GitHub issue with its comprehensive ML triage assessment."""
+    github_issue: GitHubIssueItem
+    triage_result: TriageResult
+
+
+class GitHubRepoTriageResponse(BaseModel):
+    """Consolidated triage analysis for a GitHub repository."""
+    repository: str
+    repo_url: str
+    total_fetched: int
+    total_triaged: int
+    category_distribution: Dict[str, int]
+    priority_distribution: Dict[str, int]
+    severity_distribution: Dict[str, int]
+    urgency_distribution: Dict[str, int]
+    average_confidence: float
+    high_priority_count: int
+    critical_count: int
+    items: List[GitHubRepoTriageItem]
+    triaged_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat() + "Z")
+
+
+# ==============================================================================
+# Phase 8: Advanced Analytics & Repository Intelligence Schemas
+# ==============================================================================
+
+class AnalyticsReportRequest(BaseModel):
+    """Input payload to generate a comprehensive repository intelligence report."""
+    repository: Optional[str] = Field(default="Repository Backlog", description="Display name for repository")
+    issues: List[Dict[str, Any]] = Field(default_factory=list, description="List of issues or triaged results")
+    repo_url: Optional[str] = Field(default=None, description="Optional GitHub repository URL")
+
+
+class ExportRequest(BaseModel):
+    """Input payload to export repository issue analytics in CSV or JSON format."""
+    format: str = Field(default="json", description="Export format: 'json' or 'csv'", examples=["csv", "json"])
+    issues: List[Dict[str, Any]] = Field(default_factory=list, description="List of issues or triage records to export")
+    repository: Optional[str] = Field(default="repository", description="Repository name used for exported filename")
+
+
+class ExportResponse(BaseModel):
+    """Exported dataset containing raw CSV or formatted JSON content."""
+    format: str
+    filename: str
+    total_records: int
+    content: str
+    generated_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat() + "Z")

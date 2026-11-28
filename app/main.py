@@ -15,6 +15,8 @@ from app.dependencies import get_triage_engine
 from app.routes.health import router as health_router
 from app.routes.triage import router as triage_router
 from app.routes.model_info import router as model_info_router
+from app.routes.github import router as github_router
+from app.routes.analytics import router as analytics_router
 from src.triage_ml.utils.logger import get_logger
 
 logger = get_logger("app_main")
@@ -118,6 +120,8 @@ def create_app() -> FastAPI:
     application.include_router(health_router)
     application.include_router(triage_router)
     application.include_router(model_info_router)
+    application.include_router(github_router)
+    application.include_router(analytics_router)
 
     # 4. Legacy Backward-Compatible Endpoint
     @application.post(

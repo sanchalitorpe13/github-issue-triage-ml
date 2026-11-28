@@ -17,6 +17,7 @@ from app.ui.theme import apply_midnight_theme
 from app.ui.components import render_status_pill
 from app.pages_ui.overview import render_overview_page
 from app.pages_ui.analyzer import render_analyzer_page
+from app.pages_ui.github_repo import render_github_repo_page
 from app.pages_ui.analytics import render_analytics_page
 from app.pages_ui.model_info import render_model_info_page
 from app.pages_ui.settings_page import render_settings_page
@@ -50,6 +51,7 @@ with st.sidebar:
         [
             "📊 Dashboard Overview",
             "🔍 Issue Analyzer",
+            "🐙 GitHub Repo Triage",
             "📈 Session Analytics",
             "🧠 Model Information",
             "⚙️ Settings & API"
@@ -76,6 +78,8 @@ if "Overview" in page:
     render_overview_page()
 elif "Analyzer" in page:
     render_analyzer_page()
+elif "GitHub" in page:
+    render_github_repo_page()
 elif "Analytics" in page:
     render_analytics_page()
 elif "Model" in page:

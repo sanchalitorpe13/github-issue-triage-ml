@@ -159,3 +159,191 @@ class TriageAPIClient:
             if isinstance(e, APIClientError):
                 raise
             raise APIClientError(f"Batch triage failed: {str(e)}")
+
+
+    def validate_github_repo(self, repo_url: str) -> Dict[str, Any]:
+        """
+        Validates GitHub repository URL and retrieves repository metadata.
+
+        Args:
+            repo_url: Repository URL or slug (e.g., 'https://github.com/pallets/flask').
+
+        Returns:
+            Dict[str, Any]: GitHubRepoInfoResponse data.
+        """
+        endpoint = f"{self.base_url}/api/v1/github/validate"
+        try:
+            res = self.session.post(endpoint, json={"repo_url": repo_url}, timeout=self.timeout)
+            if res.status_code == 200:
+                return res.json()
+            err_data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
+            msg = err_data.get("message") or err_data.get("detail") or f"HTTP {res.status_code}"
+            raise APIClientError(msg, status_code=res.status_code, details=err_data)
+        except requests.exceptions.ConnectionError:
+            raise APIClientError(f"Backend offline at {self.base_url}.", status_code=503)
+        except Exception as e:
+            if isinstance(e, APIClientError):
+                raise
+            raise APIClientError(f"Failed to validate repository: {str(e)}")
+
+    def fetch_github_issues(
+        self,
+        repo_url: str,
+        state: str = "open",
+        max_issues: int = 30,
+        labels: Optional[List[str]] = None,
+        since: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Fetches authentic GitHub issues from a repository.
+
+        Args:
+            repo_url: Repository URL or slug.
+            state: Issue state ('open', 'closed', 'all').
+            max_issues: Issue count limit.
+            labels: Optional labels list.
+            since: Optional date string.
+
+        Returns:
+            Dict[str, Any]: GitHubFetchIssuesResponse data.
+        """
+        endpoint = f"{self.base_url}/api/v1/github/issues"
+        payload: Dict[str, Any] = {
+            "repo_url": repo_url,
+            "state": state,
+            "max_issues": max_issues
+        }
+        if labels:
+            payload["labels"] = labels
+        if since:
+            payload["since"] = since
+
+        try:
+            res = self.session.post(endpoint, json=payload, timeout=self.timeout * 2)
+            if res.status_code == 200:
+                return res.json()
+            err_data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
+            msg = err_data.get("message") or err_data.get("detail") or f"HTTP {res.status_code}"
+            raise APIClientError(msg, status_code=res.status_code, details=err_data)
+        except requests.exceptions.ConnectionError:
+            raise APIClientError(f"Backend offline at {self.base_url}.", status_code=503)
+        except Exception as e:
+            if isinstance(e, APIClientError):
+                raise
+            raise APIClientError(f"Failed to fetch GitHub issues: {str(e)}")
+
+    def triage_github_repo(
+        self,
+        repo_url: str,
+        state: str = "open",
+        max_issues: int = 30,
+        labels: Optional[List[str]] = None,
+        since: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Fetches repository issues and executes end-to-end ML triage analysis.
+
+        Args:
+            repo_url: Repository URL or slug.
+            state: Issue state ('open', 'closed', 'all').
+            max_issues: Issue count limit (max 100).
+            labels: Optional labels list.
+            since: Optional date string.
+
+        Returns:
+            Dict[str, Any]: GitHubRepoTriageResponse data.
+        """
+        endpoint = f"{self.base_url}/api/v1/github/triage"
+        payload: Dict[str, Any] = {
+            "repo_url": repo_url,
+            "state": state,
+            "max_issues": max_issues
+        }
+        if labels:
+            payload["labels"] = labels
+        if since:
+            payload["since"] = since
+
+        try:
+            res = self.session.post(endpoint, json=payload, timeout=self.timeout * 3)
+            if res.status_code == 200:
+                return res.json()
+            err_data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
+            msg = err_data.get("message") or err_data.get("detail") or f"HTTP {res.status_code}"
+            raise APIClientError(msg, status_code=res.status_code, details=err_data)
+        except requests.exceptions.ConnectionError:
+            raise APIClientError(f"Backend offline at {self.base_url}.", status_code=503)
+        except Exception as e:
+            if isinstance(e, APIClientError):
+                raise
+            raise APIClientError(f"Repository triage failed: {str(e)}")
+
+
+    def get_analytics_report(
+        self,
+        issues: Optional[List[Dict[str, Any]]] = None,
+        repo_url: Optional[str] = None,
+        repository: str = "Repository Backlog"
+    ) -> Dict[str, Any]:
+        """
+        Generates comprehensive repository intelligence report.
+
+        Args:
+            issues: Optional list of issues or triage records.
+            repo_url: Optional GitHub repository URL.
+            repository: Display name.
+
+        Returns:
+            Dict[str, Any]: RepositoryIntelligenceReport data.
+        """
+        endpoint = f"{self.base_url}/api/v1/analytics/report"
+        payload = {
+            "repository": repository,
+            "issues": issues or [],
+            "repo_url": repo_url
+        }
+        try:
+            res = self.session.post(endpoint, json=payload, timeout=self.timeout * 3)
+            if res.status_code == 200:
+                return res.json()
+            err_data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
+            msg = err_data.get("message") or err_data.get("detail") or f"HTTP {res.status_code}"
+            raise APIClientError(msg, status_code=res.status_code, details=err_data)
+        except requests.exceptions.ConnectionError:
+            raise APIClientError(f"Backend offline at {self.base_url}.", status_code=503)
+        except Exception as e:
+            if isinstance(e, APIClientError):
+                raise
+            raise APIClientError(f"Failed to fetch intelligence report: {str(e)}")
+
+    def export_analytics(
+        self,
+        issues: List[Dict[str, Any]],
+        format_type: str = "json",
+        repository: str = "repository"
+    ) -> Dict[str, Any]:
+        """
+        Exports issues dataset in CSV or JSON format.
+
+        Returns:
+            Dict[str, Any]: ExportResponse containing file content and filename.
+        """
+        endpoint = f"{self.base_url}/api/v1/analytics/export"
+        payload = {
+            "format": format_type,
+            "issues": issues,
+            "repository": repository
+        }
+        try:
+            res = self.session.post(endpoint, json=payload, timeout=self.timeout)
+            if res.status_code == 200:
+                return res.json()
+            err_data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
+            msg = err_data.get("message") or err_data.get("detail") or f"HTTP {res.status_code}"
+            raise APIClientError(msg, status_code=res.status_code, details=err_data)
+        except requests.exceptions.ConnectionError:
+            raise APIClientError(f"Backend offline at {self.base_url}.", status_code=503)
+        except Exception as e:
+            if isinstance(e, APIClientError):
+                raise
+            raise APIClientError(f"Export failed: {str(e)}")

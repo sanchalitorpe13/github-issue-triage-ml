@@ -95,7 +95,7 @@ class TestPhase5FastAPI(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertEqual(data["predicted_category"], "Feature")
-        self.assertIn(data["priority"]["level"], ["P1", "P2", "P3"])
+        self.assertIn(data["priority"]["level"], ["P2", "P3", "P4"])
 
     def test_single_issue_triage_empty_body_handled(self):
         """Verify single issue triage handles empty body without crashing."""

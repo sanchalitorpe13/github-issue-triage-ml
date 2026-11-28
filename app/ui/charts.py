@@ -169,3 +169,45 @@ def render_confidence_chart(history: List[Dict[str, Any]]) -> None:
     """Renders confidence distribution chart in Streamlit."""
     chart = create_confidence_distribution_chart(history)
     st.altair_chart(chart, use_container_width=True)
+
+
+def create_trend_line_chart(time_points: List[Dict[str, Any]]):
+    """
+    Creates multi-series time-trend line chart showing Created, Closed, and Backlog trajectory.
+    Returns an Altair Chart.
+    """
+    records = []
+    for tp in time_points:
+        p = tp.get("period", "")
+        records.append({"Period": p, "Metric": "Created", "Count": int(tp.get("created_count", 0))})
+        records.append({"Period": p, "Metric": "Closed", "Count": int(tp.get("closed_count", 0))})
+        records.append({"Period": p, "Metric": "Open Backlog", "Count": int(tp.get("cumulative_open", 0))})
+
+    df = pd.DataFrame(records)
+    metric_colors = {
+        "Created": "#60A5FA",
+        "Closed": "#34D399",
+        "Open Backlog": "#FB923C"
+    }
+
+    chart = alt.Chart(df).mark_line(point=True, strokeWidth=2.5).encode(
+        x=alt.X("Period:N", axis=alt.Axis(title="Time Window", labelAngle=-30)),
+        y=alt.Y("Count:Q", axis=alt.Axis(title="Issue Volume", tickMinStep=1)),
+        color=alt.Color(
+            "Metric:N",
+            scale=alt.Scale(domain=list(metric_colors.keys()), range=list(metric_colors.values())),
+            legend=alt.Legend(title="Trajectory", orient="bottom")
+        ),
+        tooltip=["Period:N", "Metric:N", "Count:Q"]
+    ).properties(
+        title="Issue Inflow, Closure & Backlog Trend",
+        height=280
+    )
+
+    return _apply_dark_theme(chart)
+
+
+def render_trend_chart(time_points: List[Dict[str, Any]]) -> None:
+    """Renders time-series trend chart in Streamlit."""
+    chart = create_trend_line_chart(time_points)
+    st.altair_chart(chart, use_container_width=True)

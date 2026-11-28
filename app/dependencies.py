@@ -28,3 +28,21 @@ def get_triage_engine() -> TriageEngine:
 def get_settings():
     """Returns project configuration settings."""
     return settings
+
+
+def get_github_client():
+    """Dependency provider returning GitHubClient instance."""
+    from src.triage_ml.data.github_client import GitHubClient
+    return GitHubClient()
+
+
+# Module-level intelligence engine singleton
+_intelligence_engine_instance = None
+
+def get_intelligence_engine():
+    """Dependency provider returning shared RepositoryIntelligenceEngine instance."""
+    global _intelligence_engine_instance
+    if _intelligence_engine_instance is None:
+        from src.triage_ml.analytics.repository_intelligence import RepositoryIntelligenceEngine
+        _intelligence_engine_instance = RepositoryIntelligenceEngine()
+    return _intelligence_engine_instance
