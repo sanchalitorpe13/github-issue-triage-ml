@@ -58,7 +58,7 @@ def triage_single_issue(
         logger.error(f"Error triaging issue '{request.title[:40]}': {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Triage engine encountered an internal error: {str(e)}"
+            detail="Triage engine encountered an internal error while analyzing the issue."
         )
 
 
@@ -111,7 +111,7 @@ def triage_batch_issues(
                 index=idx,
                 success=False,
                 result=None,
-                error=str(e)
+                error="Failed to process issue item due to an internal error."
             ))
             failed_count += 1
 

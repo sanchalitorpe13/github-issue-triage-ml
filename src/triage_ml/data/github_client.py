@@ -3,16 +3,55 @@ Production GitHub REST API Client & Normalization Layer.
 Fetches issues, extracts metadata, validates repository targets, handles
 pagination, rate limits, and authentication securely without exposing credentials.
 """
+import copy
+import hashlib
 import re
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 import requests
 
-from config.settings import settings
+from config.settings import redact_secrets, settings
 from src.triage_ml.utils.logger import get_logger
 
 logger = get_logger("github_client")
+
+
+class _ResponseTTLCache:
+    """Thread-safe bounded TTL cache to avoid repeated GitHub REST API calls."""
+
+    def __init__(self, ttl_seconds: int = 300, max_entries: int = 50):
+        self.ttl_seconds = max(0, ttl_seconds)
+        self.max_entries = max(1, max_entries)
+        self._store: Dict[Tuple[Any, ...], Tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, key: Tuple[Any, ...]) -> Optional[Any]:
+        if self.ttl_seconds <= 0:
+            return None
+        with self._lock:
+            entry = self._store.get(key)
+            if not entry:
+                return None
+            expires_at, payload = entry
+            if time.monotonic() > expires_at:
+                del self._store[key]
+                return None
+            return copy.deepcopy(payload)
+
+    def set(self, key: Tuple[Any, ...], value: Any) -> None:
+        if self.ttl_seconds <= 0:
+            return
+        with self._lock:
+            if len(self._store) >= self.max_entries:
+                oldest_key = min(self._store.keys(), key=lambda k: self._store[k][0])
+                del self._store[oldest_key]
+            self._store[key] = (time.monotonic() + self.ttl_seconds, copy.deepcopy(value))
+
+    def clear(self) -> None:
+        with self._lock:
+            self._store.clear()
 
 
 class GitHubClientError(Exception):
@@ -143,12 +182,32 @@ def parse_github_repo_url(url_or_slug: str) -> Dict[str, str]:
 
 
 class GitHubClient:
-    """Production client for the GitHub REST API v3 with security, rate limiting, and retries."""
+    """Production client for the GitHub REST API v3 with security, caching, rate limiting, and retries."""
 
-    def __init__(self, token: Optional[str] = None):
-        self.token = token or settings.GITHUB_TOKEN
+    def __init__(self, token: Optional[str] = None, cache_ttl: Optional[int] = None):
+        self.token = token if token is not None else settings.GITHUB_TOKEN
         self.session = requests.Session()
-        self.session.headers.update(settings.get_github_headers())
+        self.session.headers.update(settings.get_github_headers(token=self.token))
+        ttl = settings.GITHUB_CACHE_TTL_SECONDS if cache_ttl is None else cache_ttl
+        self._cache = _ResponseTTLCache(
+            ttl_seconds=ttl,
+            max_entries=settings.GITHUB_CACHE_MAX_ENTRIES,
+        )
+
+    def __repr__(self) -> str:
+        """Safe representation that never exposes credentials."""
+        is_auth = bool(self.token and self.token.strip() and "your_github" not in self.token)
+        return f"GitHubClient(authenticated={is_auth})"
+
+    def _auth_scope_key(self) -> str:
+        """Hashes token presence so different auth scopes never collide in cache without storing secrets."""
+        if not self.token or not self.token.strip() or "your_github" in self.token:
+            return "anon"
+        return hashlib.sha256(self.token.strip().encode("utf-8")).hexdigest()[:12]
+
+    def clear_cache(self) -> None:
+        """Clears cached GitHub API responses."""
+        self._cache.clear()
 
     def get_rate_limit(self) -> Dict[str, Any]:
         """
@@ -173,13 +232,14 @@ class GitHubClient:
             logger.warning(f"Unable to query rate limit: {e}")
             return {"error": str(e), "remaining": 0}
 
-    def get_repository(self, owner: str, repo: str) -> Dict[str, Any]:
+    def get_repository(self, owner: str, repo: str, use_cache: bool = True) -> Dict[str, Any]:
         """
         Fetches repository metadata from GitHub REST API.
 
         Args:
             owner: Repository owner/org.
             repo: Repository name.
+            use_cache: Whether to reuse TTL-cached response if available.
 
         Returns:
             Dict[str, Any]: Standardized repository information.
@@ -190,12 +250,18 @@ class GitHubClient:
             GitHubRateLimitError: If rate limit exceeded.
             GitHubClientError: On network or server error.
         """
+        cache_key = ("repo", owner.lower(), repo.lower(), self._auth_scope_key())
+        if use_cache:
+            cached = self._cache.get(cache_key)
+            if cached is not None:
+                return cached
+
         url = f"{settings.GITHUB_API_BASE}/repos/{owner}/{repo}"
         try:
             res = self.session.get(url, timeout=settings.API_TIMEOUT)
             if res.status_code == 200:
                 d = res.json()
-                return {
+                repo_payload = {
                     "owner": d.get("owner", {}).get("login", owner),
                     "name": d.get("name", repo),
                     "full_name": d.get("full_name", f"{owner}/{repo}"),
@@ -209,6 +275,9 @@ class GitHubClient:
                     "default_branch": d.get("default_branch", "main"),
                     "topics": d.get("topics", [])
                 }
+                if use_cache:
+                    self._cache.set(cache_key, repo_payload)
+                return repo_payload
             elif res.status_code == 404:
                 raise GitHubNotFoundError(
                     f"Repository '{owner}/{repo}' not found on GitHub. Verify the name or permissions.",
@@ -244,7 +313,8 @@ class GitHubClient:
         max_issues: int = 30,
         page_size: int = 30,
         labels: Optional[List[str]] = None,
-        since: Optional[str] = None
+        since: Optional[str] = None,
+        use_cache: bool = True
     ) -> List[Dict[str, Any]]:
         """
         Fetches authentic GitHub issues with pagination, rate limit awareness,
@@ -258,12 +328,20 @@ class GitHubClient:
             page_size: Issues to request per API page (max 100).
             labels: Optional list of label names to filter by.
             since: Optional ISO 8601 date string (e.g. '2026-01-01T00:00:00Z').
+            use_cache: Whether to reuse TTL-cached response if available.
 
         Returns:
             List[Dict[str, Any]]: List of normalized, pure issue dictionaries.
         """
         max_issues = max(1, min(max_issues, 100))
         page_size = max(1, min(page_size, max_issues, 100))
+        labels_key = tuple(sorted(labels)) if labels else ()
+        cache_key = ("issues", owner.lower(), repo.lower(), state, max_issues, labels_key, since or "", self._auth_scope_key())
+        if use_cache:
+            cached = self._cache.get(cache_key)
+            if cached is not None:
+                return cached
+
         url = f"{settings.GITHUB_API_BASE}/repos/{owner}/{repo}/issues"
         issues: List[Dict[str, Any]] = []
         page = 1
@@ -368,6 +446,8 @@ class GitHubClient:
 
             page += 1
 
+        if use_cache:
+            self._cache.set(cache_key, issues)
         logger.info(f"Retrieved {len(issues)} pure issues from {owner}/{repo}")
         return issues
 

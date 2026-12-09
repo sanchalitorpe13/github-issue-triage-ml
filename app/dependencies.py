@@ -30,10 +30,16 @@ def get_settings():
     return settings
 
 
+_github_client_instance = None
+
+
 def get_github_client():
-    """Dependency provider returning GitHubClient instance."""
-    from src.triage_ml.data.github_client import GitHubClient
-    return GitHubClient()
+    """Dependency provider returning shared GitHubClient instance with TTL cache."""
+    global _github_client_instance
+    if _github_client_instance is None:
+        from src.triage_ml.data.github_client import GitHubClient
+        _github_client_instance = GitHubClient()
+    return _github_client_instance
 
 
 # Module-level intelligence engine singleton

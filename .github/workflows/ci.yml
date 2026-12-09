@@ -1,0 +1,105 @@
+name: CI/CD Verification Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Least-privilege permissions; never deploy from untrusted pull requests
+permissions:
+  contents: read
+
+jobs:
+  lint-and-security:
+    name: Lint, Syntax & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install lint tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8
+
+      - name: Compile Python bytecode check
+        run: python -m compileall -q -x "main11111\.py" config src app tests
+
+      - name: Flake8 critical syntax & undefined name checks
+        run: flake8 config src app tests --exclude=app/main11111.py --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Secret leakage scan
+        run: |
+          if grep -rnE "(gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})" config/ src/ app/ tests/ .env.example; then
+            echo "ERROR: Potential hardcoded GitHub token detected!"
+            exit 1
+          fi
+          echo "Secret scan passed cleanly."
+
+  test:
+    name: Automated Test Suite (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    needs: lint-and-security
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Run full unittest suite
+        env:
+          APP_ENV: testing
+          GITHUB_TOKEN: ""
+        run: python -m unittest discover -s tests -v
+
+  docker-build-validation:
+    name: Docker Image Build Validation
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate FastAPI Docker build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.api
+          push: false
+          load: true
+          tags: github-issue-triage-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Validate Streamlit Dashboard Docker build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.dashboard
+          push: false
+          load: true
+          tags: github-issue-triage-dashboard:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

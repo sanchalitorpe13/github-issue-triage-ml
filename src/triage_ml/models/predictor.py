@@ -5,6 +5,7 @@ handles edge cases (empty text, missing fields), generates calibrated confidence
 and extracts top influential keywords for decision explainability.
 """
 import re
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
@@ -109,7 +110,8 @@ class IssuePredictor:
         if not self.is_ready():
             raise RuntimeError("Model pipeline is not loaded. Train a model or provide valid artifact path.")
 
-        # Inference
+        # Inference with latency measurement
+        t0 = time.perf_counter()
         pred_label = self.pipeline.predict([cleaned])[0]
 
         # Extract calibrated probabilities if supported
@@ -143,11 +145,14 @@ class IssuePredictor:
         except Exception as e:
             logger.debug(f"Could not extract top keywords: {e}")
 
+        inference_ms = round((time.perf_counter() - t0) * 1000, 3)
+
         return {
             "predicted_label": str(pred_label),
             "confidence": confidence,
             "probabilities": probabilities,
             "top_keywords": top_keywords,
             "is_fallback": False,
+            "inference_time_ms": inference_ms,
             "cleaned_text_preview": cleaned[:100] + ("..." if len(cleaned) > 100 else "")
         }

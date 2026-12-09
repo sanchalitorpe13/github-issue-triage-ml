@@ -91,7 +91,7 @@ def generate_analytics_report(
         logger.error(f"Error compiling intelligence report: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate repository intelligence report: {str(e)}"
+            detail="Failed to generate repository intelligence report due to an internal error."
         )
 
 

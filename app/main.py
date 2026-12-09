@@ -10,8 +10,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from config.settings import settings
+from config.settings import redact_secrets, settings
 from app.dependencies import get_triage_engine
+from app.middleware import RateLimitMiddleware, SecurityHeadersMiddleware
 from app.routes.health import router as health_router
 from app.routes.triage import router as triage_router
 from app.routes.model_info import router as model_info_router
@@ -56,12 +57,20 @@ def create_app() -> FastAPI:
         redoc_url="/redoc"
     )
 
-    # 1. CORS Middleware
+    # 1. Security Headers, Rate Limiting & CORS Middleware
+    cors_origins, allow_credentials = settings.get_cors_config()
+    application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(
+        RateLimitMiddleware,
+        max_requests=settings.RATE_LIMIT_REQUESTS_PER_MINUTE,
+        window_seconds=60,
+        enabled=settings.RATE_LIMIT_ENABLED,
+    )
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
+        allow_origins=cors_origins,
+        allow_credentials=allow_credentials,
+        allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )
 

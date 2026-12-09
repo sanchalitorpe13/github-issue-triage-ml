@@ -1,0 +1,35 @@
+# Git & Local Environment
+.git/
+.github/
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Sensitive / Legacy Backup Files (Never copy into Docker images)
+backup/
+scripts/fetch_issues.py
+*.pem
+*.key
+logs/
+
+# Python Artifacts & Virtual Environments
+__pycache__/
+*.py[codz]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+env/
+dist/
+build/
+
+# Development & Notebooks
+notebooks/
+tests/
+*.md
+!README.md

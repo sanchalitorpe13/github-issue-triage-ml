@@ -3,12 +3,33 @@ Centralized Configuration & Settings for GitHub Issue Triage ML 2.0.
 Loads settings from environment variables with safe defaults.
 """
 import os
+import re
 from pathlib import Path
+from typing import List, Optional, Tuple
 from dotenv import load_dotenv
 
 # Base paths
 ROOT_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT_DIR / ".env")
+
+_SECRET_PATTERNS = [
+    re.compile(r"(gh[pousr]_[A-Za-z0-9_]{10,})"),
+    re.compile(r"(github_pat_[A-Za-z0-9_]{10,})"),
+    re.compile(r"((?:token|Bearer)\s+)([A-Za-z0-9_.\-]{12,})", re.IGNORECASE),
+]
+
+
+def redact_secrets(text: str) -> str:
+    """Masks GitHub personal access tokens and Authorization credentials in strings."""
+    if not text:
+        return text
+    masked = str(text)
+    for idx, pattern in enumerate(_SECRET_PATTERNS):
+        if idx == 2:
+            masked = pattern.sub(r"\1[REDACTED]", masked)
+        else:
+            masked = pattern.sub("[REDACTED]", masked)
+    return masked
 
 
 class Settings:
@@ -31,24 +52,54 @@ class Settings:
     LOGS_PATH: Path = ROOT_DIR / "logs"
 
     # Environment & Logging
-    APP_ENV: str = os.getenv("APP_ENV", "development")
-    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+    APP_ENV: str = os.getenv("APP_ENV", "development").strip().lower()
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+    LOG_FORMAT: str = os.getenv("LOG_FORMAT", "text").strip().lower()
 
-    # API Configuration
+    # Serving & API Configuration
+    HOST: str = os.getenv("HOST", "0.0.0.0")
+    PORT: int = int(os.getenv("PORT", "8000"))
+    WORKERS: int = int(os.getenv("WORKERS", "1"))
+    TRIAGE_API_URL: str = os.getenv("TRIAGE_API_URL", "http://127.0.0.1:8000")
     API_TITLE: str = "AI Issue Triage System"
     API_DESCRIPTION: str = "Production AI Platform for Classifying and Prioritizing GitHub Issues using NLP and Machine Learning"
     API_VERSION: str = "2.0.0"
     CORS_ORIGINS: list = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",") if origin.strip()]
+    RATE_LIMIT_ENABLED: bool = os.getenv("RATE_LIMIT_ENABLED", "true").lower() in ("1", "true", "yes")
+    RATE_LIMIT_REQUESTS_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_REQUESTS_PER_MINUTE", "120"))
     MAX_BATCH_SIZE: int = 50
     MAX_TITLE_LENGTH: int = 500
     MAX_BODY_LENGTH: int = 50000
 
-    # GitHub API Configuration
+    # GitHub API Configuration & Caching
     GITHUB_TOKEN: str = os.getenv("GITHUB_TOKEN", "")
     GITHUB_API_BASE: str = "https://api.github.com"
-    API_TIMEOUT: int = 15  # seconds
+    API_TIMEOUT: int = int(os.getenv("API_TIMEOUT", "15"))  # seconds
     DEFAULT_PER_PAGE: int = 100
     MAX_PAGES_DEFAULT: int = 10
+    GITHUB_CACHE_TTL_SECONDS: int = int(os.getenv("GITHUB_CACHE_TTL_SECONDS", "300"))
+    GITHUB_CACHE_MAX_ENTRIES: int = int(os.getenv("GITHUB_CACHE_MAX_ENTRIES", "50"))
+
+    @property
+    def is_production(self) -> bool:
+        """Returns True when running in production environment."""
+        return os.getenv("APP_ENV", self.APP_ENV).strip().lower() == "production"
+
+    def get_cors_config(self) -> Tuple[List[str], bool]:
+        """
+        Returns safe CORS origins and allow_credentials flag.
+        Disables credentials when wildcard '*' origin is configured to satisfy CORS security rules.
+        """
+        raw_origins = os.getenv("CORS_ORIGINS", "")
+        origins = (
+            [o.strip() for o in raw_origins.split(",") if o.strip()]
+            if raw_origins.strip()
+            else list(self.CORS_ORIGINS)
+        )
+        if not origins:
+            origins = ["http://localhost:8501", "http://127.0.0.1:8501"]
+        allow_credentials = "*" not in origins
+        return origins, allow_credentials
 
     # Default Repositories for Multi-Repo Corpus
     DEFAULT_BENCHMARK_REPOSITORIES = [
@@ -155,14 +206,15 @@ class Settings:
     TEST_SPLIT_SIZE: float = 0.20
     VAL_SPLIT_SIZE: float = 0.10
 
-    def get_github_headers(self) -> dict:
+    def get_github_headers(self, token: Optional[str] = None) -> dict:
         """Returns standard headers for GitHub API requests with token if configured."""
         headers = {
             "Accept": "application/vnd.github.v3+json",
             "User-Agent": "GitHub-Issue-Triage-ML-2.0"
         }
-        if self.GITHUB_TOKEN and self.GITHUB_TOKEN.strip() and "your_github" not in self.GITHUB_TOKEN:
-            headers["Authorization"] = f"token {self.GITHUB_TOKEN.strip()}"
+        effective_token = token if token is not None else self.GITHUB_TOKEN
+        if effective_token and effective_token.strip() and "your_github" not in effective_token:
+            headers["Authorization"] = f"token {effective_token.strip()}"
         return headers
 
     def ensure_directories(self) -> None:

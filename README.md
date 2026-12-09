@@ -4,24 +4,44 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.40%2B-FF4B4B.svg)](https://streamlit.io/)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.5%2B-F7931E.svg)](https://scikit-learn.org/)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-66%2F66%20Passing-brightgreen.svg)]()
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-97%2F97%20Passing-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)]()
 
-An enterprise-ready, production-grade AI platform that automatically classifies and prioritizes GitHub issues using Natural Language Processing (NLP) and Machine Learning. 
+An enterprise-ready, production-grade **Repository Intelligence & AI-Powered Issue Management Platform** that automatically classifies, prioritizes, analyzes, and summarizes GitHub issues using Natural Language Processing (NLP), Machine Learning, and explainable heuristics.
 
-Designed for open-source maintainers and engineering teams, the platform eliminates manual issue triaging overhead by analyzing issue titles and descriptions, predicting issue categories with high accuracy, calculating multidimensional priority and severity scores, and providing structured action recommendations.
+Designed for open-source maintainers and engineering teams, the platform eliminates manual triage overhead by predicting issue categories, computing multidimensional priority and blast-radius severity scores, tracking repository health over time, identifying bottlenecks and potential duplicate issues, and providing exportable intelligence reports.
 
 ---
 
 ## 🌟 Key Features
 
-- **Empirically-Validated NLP Classification:** Uses TF-IDF n-gram feature extraction (unigrams + bigrams) with a **Complement Naive Bayes** classifier tailored specifically to handle imbalanced software engineering corpora.
-- **Multidimensional Priority Engine:** Transparent rule-based heuristic scoring (0–100) assigning priority tiers (`P0` to `P4`), SLA deadlines, blast-radius severity assessment, and operational urgency detection.
-- **High-Performance FastAPI REST API:** Fully asynchronous REST backend featuring `/api/v1` routes, CORS middleware, lifespan model caching, typed Pydantic V2 schemas, and 100% backward compatibility with legacy endpoints (`/predict`).
-- **Interactive Midnight Dashboard:** Streamlit web application with custom dark theme, preloaded open-source issue presets (Pandas, VS Code, Django, Scikit-learn), real-time triage inspection, and Altair session analytics.
-- **Real-Time GitHub Repository Connector:** Direct REST API integration with any public or private repository. Validates URLs, excludes pull requests, fetches authentic issues with state/label filters, and executes automated batch triage with live analytics.
-- **Strict Methodological Honesty:** Strictly separates genuine ML classification (`Bug`, `Feature`, `Documentation`, `Question`) from heuristic priority scoring (`is_heuristic: true`). Zero fabricated labels or artificial metrics.
-- **Comprehensive Test Suite:** 66 rigorous unit and integration tests covering data pipelines, NLP tokenization, model training, priority heuristics, REST API endpoints, GitHub API mocking, and dashboard client state.
+- **Empirically-Validated NLP Classification:** TF-IDF n-gram feature extraction (unigrams + bigrams) paired with a **Complement Naive Bayes** classifier tuned for imbalanced software issue corpora (`Bug`, `Feature`, `Documentation`, `Question`).
+- **Multidimensional Priority & Severity Engine:** Transparent rule-based heuristic scoring (0–100) assigning priority tiers (`P0` to `P4`), SLA windows, 5-dimensional blast-radius severity, negation-aware triggers, and operational urgency detection.
+- **Real-Time GitHub Repository Connector:** Direct REST API v3 integration with any public or private repository. Enforces SSRF host checks, excludes pull requests, applies TTL response caching, and handles rate limits and pagination gracefully.
+- **Repository Intelligence & Health Scoring (Phase 8):**
+  - **Repository Health Score (0–100):** Explainable health index (`Healthy`, `Moderate Risk`, `Needs Attention`, `Critical`) factoring P0/P1 backlogs, 60-day stale issues, label completeness, description quality, and resolution velocity.
+  - **Backlog Risk & Bottleneck Detection:** Detects unresolved critical blockers, high-priority accumulation, stale issues, discussion deadlocks (8+ comments), and category imbalances.
+  - **Related Issue & Duplicate Discovery:** Uses TF-IDF cosine similarity across issue titles and descriptions to suggest potential duplicate reports for human review.
+  - **Time-Series Trend Analysis & AI Executive Summary:** Aggregates daily/weekly inflow, closure velocity, and backlog trajectory into grounded executive briefings and CSV/JSON exports.
+- **Production FastAPI REST API & Security Hardening (Phases 5 & 9):**
+  - Versioned `/api/v1` endpoints with Pydantic V2 validation, lifespan model preloading, and legacy `/predict` compatibility.
+  - Sliding-window IP rate limiting, HTTP security headers, secret redaction log filters, structured JSON logging, and Kubernetes-ready `/health/live` & `/health/ready` probes.
+- **Interactive Midnight Streamlit Dashboard (Phases 6–8):** Dark-themed UI featuring single issue analysis, live GitHub repository triage, interactive Altair analytics, model transparency views, and one-click CSV/JSON report downloads.
+- **Strict Methodological Honesty:** Clearly distinguishes supervised ML category predictions from heuristic priority scoring (`is_heuristic: true`) and reports verified evaluation metrics without fabrication.
+
+---
+
+## 🧰 Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Language & Runtime** | Python 3.10+ |
+| **Machine Learning & NLP** | Scikit-learn (`ComplementNB`, `TfidfVectorizer`), Pandas, NumPy, Joblib, Regex |
+| **Backend API** | FastAPI, Uvicorn, Pydantic V2, Custom Rate-Limit & Security Middleware |
+| **Frontend Dashboard** | Streamlit, Altair (Midnight Dark Theme), Requests |
+| **External Integrations** | GitHub REST API v3 (TTL Cached Client) |
+| **Containerization & CI/CD** | Docker, Docker Compose, GitHub Actions (`flake8`, `compileall`, secret scan, matrix `unittest`, Docker build checks) |
 
 ---
 
@@ -32,46 +52,38 @@ flowchart TD
     subgraph Client["Presentation & Client Layer"]
         UI["Streamlit Dashboard (:8501)"]
         CLI["Maintainer / CI/CD CLI"]
-        ExtAPI["External Systems / Webhooks"]
     end
 
-    subgraph API["Backend API Layer (:8000)"]
+    subgraph API["FastAPI Backend (:8000)"]
+        Middleware["Security Headers, Latency Telemetry & Rate Limiter"]
         FastAPI["FastAPI Application (app/main.py)"]
-        Router["API Routers (/api/v1/triage, /health, /model/info)"]
+        Routers["Routers: /triage, /github, /analytics, /model/info, /health/live|ready"]
         ClientLib["TriageAPIClient (app/client.py)"]
     end
 
-    subgraph CoreEngine["Intelligent Triage Engine (src/triage_ml)"]
-        Predictor["IssuePredictor\n(TF-IDF + ComplementNB)"]
-        Scorer["PriorityScorer\n(0-100 Heuristics, Negation-Aware)"]
-        Severity["SeverityAnalyzer\n(5D Blast Radius)"]
-        Urgency["UrgencyDetector\n(Operational Deadlines)"]
-        Recommender["RecommendationEngine\n(Maintainer Next Steps)"]
+    subgraph CoreML["Intelligent Triage & Analytics (src/triage_ml)"]
+        Predictor["IssuePredictor (TF-IDF + ComplementNB)"]
+        Scorer["PriorityScorer, SeverityAnalyzer, UrgencyDetector"]
+        Intel["RepositoryIntelligenceEngine (Health Score, Trends, Risks, Similarity)"]
+        GH["GitHubClient (SSRF Guard, PR Filter, TTL Cache)"]
     end
 
-    subgraph DataArtifacts["Artifacts & Storage"]
-        ModelPickle["models/issue_type_classifier.joblib"]
-        ModelMeta["models/metadata.json"]
-        DataProc["data/processed/"]
-        SamplePresets["data/sample_issues.json"]
+    subgraph Artifacts["Models & Config"]
+        ModelFile["models/issue_type_classifier.joblib & metadata.json"]
+        EnvCfg["config/settings.py & .env"]
     end
 
     UI --> ClientLib
-    ClientLib --> Router
-    CLI --> Router
-    ExtAPI --> Router
-    Router --> FastAPI
-    FastAPI --> CoreEngine
-
-    CoreEngine --> Predictor
-    CoreEngine --> Scorer
-    CoreEngine --> Severity
-    CoreEngine --> Urgency
-    CoreEngine --> Recommender
-
-    Predictor --> ModelPickle
-    Router --> ModelMeta
-    UI --> SamplePresets
+    ClientLib --> Middleware
+    CLI --> Middleware
+    Middleware --> FastAPI
+    FastAPI --> Routers
+    Routers --> Predictor
+    Routers --> Scorer
+    Routers --> Intel
+    Routers --> GH
+    Predictor --> ModelFile
+    FastAPI --> EnvCfg
 ```
 
 ---
@@ -80,329 +92,231 @@ flowchart TD
 
 ```text
 github-issue-triage-ml/
+├── .github/workflows/ci.yml         # Automated CI pipeline (lint, secret scan, tests, Docker build)
 ├── app/                             # FastAPI Backend & Streamlit Frontend
-│   ├── main.py                      # FastAPI application entrypoint & factory
-│   ├── schemas.py                   # Pydantic request/response schemas
-│   ├── dependencies.py              # Singleton dependency injection
-│   ├── client.py                    # Resilient HTTP API client for dashboard
-│   ├── state.py                     # Streamlit session state management
-│   ├── streamlit_app.py             # Streamlit application entrypoint
-│   ├── routes/                      # REST API endpoints
-│   │   ├── health.py                # Health & diagnostic checks
-│   │   ├── model_info.py            # Model architecture and metrics inspection
-│   │   ├── triage.py                # Single & batch issue triage endpoints
-│   │   └── github.py                # GitHub repository validation & live triage
-│   ├── ui/                          # Custom UI design system
-│   │   ├── theme.py                 # Midnight theme CSS styling
-│   │   ├── components.py            # Badges, status pills & result cards
-│   │   └── charts.py                # Altair dark-mode chart renderers
-│   └── pages_ui/                    # Dashboard page views
-│       ├── overview.py              # Platform overview & recent activity
-│       ├── analyzer.py              # Single issue analysis & presets
-│       ├── github_repo.py           # Real-time GitHub repository analysis
-│       ├── analytics.py             # Session distribution & ledger
-│       ├── model_info.py            # Model metrics, hyperparameters & vocabulary
-│       └── settings_page.py         # API connection configuration
-├── backup/original_repo/            # Verified pristine backups of original repository
-├── config/                          # Centralized configuration
-│   └── settings.py                  # Project settings, thresholds, SLAs, and taxonomy
-├── data/                            # Datasets and benchmarks
-│   ├── issues_raw.csv               # Original raw issue dataset
-│   ├── issues_clean.csv             # Original cleaned issue dataset
-│   ├── labels.csv                   # Original label file
-│   ├── sample_issues.json           # 22 authentic open-source sample issues
-│   └── processed/                   # Preprocessed multi-repo benchmark datasets
-├── models/                          # Serialized ML artifacts
-│   ├── issue_type_classifier.joblib # Production Complement Naive Bayes pipeline
-│   └── metadata.json                # Benchmark metrics, parameters & evaluation log
-├── scripts/                         # Command-line workflows
-│   ├── fetch_issues.py              # Original GitHub API issue collector
-│   ├── preprocess.py                # Original text cleaner
-│   ├── train_model.py               # Original trainer
-│   └── train_pipeline.py            # Modern reproducible ML training runner
-├── src/triage_ml/                   # Modular Python core library
-│   ├── data/                        # Dataset loaders, label normalizers & clients
-│   ├── nlp/                         # Text cleaning & TF-IDF vectorization
+│   ├── main.py                      # FastAPI factory, lifespan preload, exception handlers
+│   ├── middleware.py                # Security headers, latency telemetry & IP rate limiter
+│   ├── schemas.py                   # Pydantic V2 request/response contracts
+│   ├── dependencies.py              # Thread-safe singleton service providers
+│   ├── client.py                    # Resilient HTTP API client for Streamlit
+│   ├── state.py                     # Streamlit session state & deduplication
+│   ├── streamlit_app.py             # Streamlit dashboard entrypoint
+│   ├── routes/
+│   │   ├── health.py                # /, /health, /health/live, /health/ready, /api/v1/health
+│   │   ├── model_info.py            # /api/v1/model/info
+│   │   ├── triage.py                # /api/v1/triage & /api/v1/triage/batch
+│   │   ├── github.py                # /api/v1/github/validate, /repository, /issues, /triage
+│   │   └── analytics.py             # /api/v1/analytics/report, /health-score, /risks, /similar, /export
+│   ├── ui/                          # Custom Midnight design system & Altair charts
+│   └── pages_ui/                    # overview, analyzer, github_repo, analytics, model_info, settings_page
+├── backup/original_repo/            # Preserved Phase 1 verified original repository backups (gitignored)
+├── config/settings.py               # Environment config, CORS rules, SLAs, secret redaction
+├── data/                            # Original datasets, sample_issues.json & processed benchmarks
+├── models/                          # Serialized pipeline (.joblib) & evaluation metadata (.json)
+├── scripts/                         # Training & legacy CLI scripts
+├── src/triage_ml/                   # Core Python library
+│   ├── analytics/                   # Metrics, trends, health score, risks, similarity, summaries
+│   ├── data/                        # GitHub REST client, normalization, loaders
 │   ├── models/                      # Classifier factory, trainer, evaluator, predictor
-│   ├── prioritization/              # Priority scorer, severity, urgency & recommendations
-│   └── utils/                       # File I/O and logging utilities
-├── tests/                           # Complete 66-test automated test suite
-│   ├── test_foundation.py           # Phase 1: Architecture & integrity tests
-│   ├── test_data_pipeline.py        # Phase 2: Label normalization & NLP preprocessing
-│   ├── test_modeling.py             # Phase 3: Classifier benchmarking & inference
-│   ├── test_triage_engine.py        # Phase 4: Prioritization heuristics & engine
-│   ├── test_api.py                  # Phase 5: FastAPI REST endpoints
-│   ├── test_dashboard_client.py     # Phase 6: Streamlit client, state & charts
-│   └── test_github_integration.py   # Phase 7: GitHub client, SSRF checks, pagination & API
-├── requirements.txt                 # Pinned project dependencies
-├── setup.py                         # Installable package setup
+│   ├── nlp/                         # Text cleaning & TF-IDF vectorization
+│   ├── prioritization/              # Priority heuristics, severity, urgency, recommendations
+│   └── utils/                       # Secret-redacting JSON/text logger & atomic file I/O
+├── tests/                           # Complete 97-test automated verification suite
+├── Dockerfile.api                   # Non-root production container for FastAPI backend
+├── Dockerfile.dashboard             # Non-root production container for Streamlit dashboard
+├── docker-compose.yml               # Multi-container orchestration with healthchecks
+├── .dockerignore                    # Excludes secrets, backups, venv, and test caches from images
+├── .env.example                     # Safe environment variables template
+├── requirements.txt                 # Pinned runtime dependencies
+├── setup.py                         # Installable package configuration
 └── README.md                        # Project documentation
 ```
 
 ---
 
-## 🚀 Quickstart Guide
+## 🚀 Local Setup & Startup
 
-### 1. Prerequisites & Installation
+### 1. Install Dependencies
 
-Clone the repository and install the dependencies in a Python 3.10+ environment:
-
-```bash
+```powershell
 git clone https://github.com/sanchalitorpe13/github-issue-triage-ml.git
 cd github-issue-triage-ml
 
-# Create and activate a virtual environment
 python -m venv venv
-
-# On Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
-# On Linux/macOS:
-source venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
 pip install -e .
 ```
 
+Copy `.env.example` to `.env` if you want to customize settings or add an optional `GITHUB_TOKEN`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
 ### 2. Start the FastAPI Backend
 
-Run the production FastAPI server using Uvicorn on port `8000`:
-
-```bash
+```powershell
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-- API Base URL: `http://127.0.0.1:8000`
-- Interactive Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc Documentation: `http://127.0.0.1:8000/redoc`
+- **API Root:** `http://127.0.0.1:8000`
+- **Swagger UI:** `http://127.0.0.1:8000/docs`
+- **ReDoc UI:** `http://127.0.0.1:8000/redoc`
 
-### 3. Launch the Streamlit Dashboard
+### 3. Start the Streamlit Dashboard
 
-In a separate terminal (with virtual environment active), launch the dashboard on port `8501`:
+In a second terminal:
 
-```bash
+```powershell
 streamlit run app/streamlit_app.py --server.port 8501
 ```
 
-- Dashboard Web UI: `http://localhost:8501`
+- **Dashboard UI:** `http://localhost:8501`
 
 ---
 
-## 🔌 API Reference & Usage
+## 🐳 Docker Setup (Recommended for Production)
 
-### 1. Health & Readiness Probe
-```http
-GET /api/v1/health
+Both services are packaged as hardened, non-root `python:3.10-slim` containers orchestrated via `docker-compose.yml`:
+
+```powershell
+# Optional: pass a GitHub token via environment (never hardcoded)
+$env:GITHUB_TOKEN="your_optional_token"
+
+# Build and start API (:8000) + Dashboard (:8501)
+docker compose up --build -d
+
+# Check container health status
+docker compose ps
+
+# Tail structured JSON logs
+docker compose logs -f api
+
+# Stop containers
+docker compose down
 ```
-```bash
-curl -X GET http://127.0.0.1:8000/api/v1/health
-```
-**Response (200 OK):**
-```json
-{
-  "status": "healthy",
-  "version": "2.0.0",
-  "model_loaded": true,
-  "triage_engine_status": "operational",
-  "supported_classes": ["Bug", "Documentation", "Feature", "Question"]
-}
-```
+
+- The `dashboard` container waits until `api` passes `/health/ready` before starting and connects internally via `TRIAGE_API_URL=http://api:8000`.
+- `.dockerignore` blocks `.env*`, `backup/`, `scripts/fetch_issues.py`, and `.git/` from ever entering image layers.
 
 ---
 
-### 2. Single Issue Triage
-```http
-POST /api/v1/triage
-```
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/triage \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Fatal SIGSEGV crash when worker thread terminates abnormally",
-    "body": "When worker receives SIGTERM during database connection pool drain, memory corruption causes crash with exit code 139. Production affected."
-  }'
-```
+## ⚙️ Environment Variables
 
-**Response (200 OK):**
-```json
-{
-  "issue_id": null,
-  "title": "Fatal SIGSEGV crash when worker thread terminates abnormally",
-  "predicted_category": "Bug",
-  "confidence": 0.884,
-  "category_probabilities": {
-    "Bug": 0.884,
-    "Feature": 0.052,
-    "Documentation": 0.038,
-    "Question": 0.026
-  },
-  "priority": {
-    "level": "P0",
-    "score": 95,
-    "is_heuristic": true,
-    "method": "rule_based",
-    "sla_hours": 4,
-    "factors": {
-      "base_category_weight": 40,
-      "severity_score": 35,
-      "urgency_score": 20,
-      "keyword_boost": 0
-    }
-  },
-  "severity": {
-    "level": "Critical",
-    "factors": ["Crash / Process abort", "Production outage / Severe impact"]
-  },
-  "urgency": {
-    "level": "High",
-    "deadline_detected": false
-  },
-  "recommendations": [
-    "🚨 Immediate triage required: assign senior on-call engineer within 4 hours.",
-    "Reproduce crash with memory sanitizer / valgrind in isolated container.",
-    "Verify if connection pool termination sequence handles unhandled exceptions."
-  ],
-  "explanation": {
-    "category_reasoning": "Classified as 'Bug' with 88.4% model confidence.",
-    "priority_reasoning": "Assigned P0 (Score: 95/100, SLA: 4h) due to critical crash indicators and production outage risk."
-  }
-}
-```
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `APP_ENV` | `development` | Runtime environment (`development`, `production`, `testing`) |
+| `LOG_LEVEL` | `INFO` | Logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `LOG_FORMAT` | `text` | `text` for readable dev logs, `json` for structured container logs |
+| `HOST` / `PORT` | `0.0.0.0` / `8000` | FastAPI bind host and port |
+| `CORS_ORIGINS` | `*` (dev) | Comma-separated allowed origins; `allow_credentials` is disabled when `*` is used |
+| `RATE_LIMIT_ENABLED` | `true` | Enables sliding-window IP rate limiting |
+| `RATE_LIMIT_REQUESTS_PER_MINUTE` | `120` | Max API requests per minute per client IP (health probes exempt) |
+| `GITHUB_TOKEN` | `""` | Optional GitHub PAT (raises API limit from 60 to 5,000 req/hr) |
+| `GITHUB_CACHE_TTL_SECONDS` | `300` | In-memory TTL cache duration for GitHub API responses |
+| `API_TIMEOUT` | `15` | Timeout (seconds) for outbound GitHub REST API requests |
+| `TRIAGE_API_URL` | `http://127.0.0.1:8000` | Backend base URL used by Streamlit (`http://api:8000` in Docker Compose) |
 
 ---
 
-### 3. Batch Issue Triage
-```http
-POST /api/v1/triage/batch
-```
-Submit up to 100 issues simultaneously for high-throughput automated triage. Returns individual triage results and aggregated statistics (category and priority distribution, average confidence).
+## 🔌 API Documentation
+
+### Health & Operational Probes
+- `GET /` — API metadata, version, and endpoint directory
+- `GET /health` — Basic health check
+- `GET /health/live` — Container liveness probe
+- `GET /health/ready` — Container readiness probe (returns `200` when model is loaded, `503` otherwise)
+- `GET /api/v1/health` — Detailed diagnostic status & supported classes
+
+### Issue Triage & Model Info
+- `POST /api/v1/triage` — Single issue classification, confidence, priority (`P0–P4`), severity, urgency, recommendations, and explanation
+- `POST /api/v1/triage/batch` — Batch triage for up to 50 issues with per-item error isolation
+- `GET /api/v1/model/info` — Sanitized model architecture, TF-IDF parameters, and test metrics
+- `POST /predict` — Legacy v1.0 compatibility endpoint
+
+### GitHub Repository Integration
+- `POST /api/v1/github/validate` & `/repository` — Validates GitHub URLs/slugs and fetches repository metadata
+- `POST /api/v1/github/issues` — Fetches authentic repository issues (excluding pull requests)
+- `POST /api/v1/github/triage` — Fetches repository issues and runs end-to-end ML triage with aggregated distributions
+
+### Advanced Analytics & Reports
+- `POST /api/v1/analytics/report` — Generates full `RepositoryIntelligenceReport` (health score, trends, risks, similar issues, recommendations, executive summary)
+- `POST /api/v1/analytics/health-score` — Computes explainable 0–100 Repository Health Score
+- `POST /api/v1/analytics/risks` — Surfaces backlog bottlenecks and risk items
+- `POST /api/v1/analytics/similar` — Discovers related issues / potential duplicates via TF-IDF cosine similarity
+- `POST /api/v1/analytics/export` — Exports filtered analytics in structured `csv` or `json` format
 
 ---
 
-### 4. GitHub Repository Validation
-```http
-POST /api/v1/github/validate
-```
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/github/validate \
-  -H "Content-Type: application/json" \
-  -d '{"repo_url": "https://github.com/pallets/flask"}'
-```
-Validates repository URL format (enforcing strict SSRF host controls) and returns repository metadata (stars, forks, open issues count, default branch).
+## 📊 Repository Health Score & Intelligence Methodology
+
+- **Health Score (0–100):** Starts at `100` with transparent deductions for unresolved P0 blockers (`-12` each, max `-36`), P1 regressions (`-5` each, max `-20`), 60+ day stale issues (`-3` each, max `-15`), >25%/50% unlabelled issues (`-8`/`-15`), and >25% empty descriptions (`-10`), plus a resolution velocity bonus (`+8` when >=50% closed on samples >=5). Samples under 3 issues are flagged `is_confident: false`.
+- **Related Issue Discovery:** Computes TF-IDF unigram cosine similarity across weighted issue titles and bodies without self-comparison, surfacing `Related Issue` (>=0.30) and `Potential Duplicate` (>=0.50) suggestions strictly for human review.
+- **ML Benchmark (Held-Out Split):** Complement Naive Bayes achieved **90.0% Accuracy**, **0.7333 Macro F1**, and **0.8533 Weighted F1** (vs 80.0% Accuracy / 0.4688 Macro F1 for Logistic Regression and Linear SVM).
 
 ---
 
-### 5. GitHub Live Repository Triage
-```http
-POST /api/v1/github/triage
-```
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/github/triage \
-  -H "Content-Type: application/json" \
-  -d '{
-    "repo_url": "https://github.com/pallets/flask",
-    "state": "open",
-    "max_issues": 25
-  }'
-```
-Fetches authentic issues directly from GitHub, excludes pull requests, normalizes payloads, and runs the entire ML classification and priority scoring pipeline across all fetched issues. Returns aggregated category/priority distributions and individual triage assessments.
+## ☁️ Deployment Guide
+
+1. **Docker Compose (VPS / VM / Local Server):** Run `docker compose up -d --build` behind a TLS reverse proxy (Nginx, Caddy, or Traefik). Set `CORS_ORIGINS` to your public domain and pass `GITHUB_TOKEN` via environment secrets.
+2. **Managed PaaS (Render / Railway / Fly.io):** Deploy `Dockerfile.api` as a web service on port `8000` with health check path `/health/ready`, and deploy `Dockerfile.dashboard` (or Streamlit Community Cloud pointing to `app/streamlit_app.py`) with `TRIAGE_API_URL` set to the deployed API URL.
+3. **Note on Live Cloud Verification:** Deployment manifests and Dockerfiles are configured and ready; verify `/health/ready` and end-to-end UI connectivity in your target hosting environment after provisioning.
 
 ---
 
-### 6. Legacy Endpoint Compatibility
-```http
-POST /predict
-```
-Preserves exact backward compatibility with the original version 1.0 endpoint:
-```json
-{
-  "title": "Error while building documentation",
-  "body": "Sphinx build fails with missing module docutils"
-}
-```
-**Response (200 OK):**
-```json
-{
-  "predicted_labels": ["Documentation"]
-}
-```
+## 🧪 Testing & Verification
 
----
+Run the complete **97-test** automated verification suite (zero internet or GitHub credentials required):
 
-## 📊 Machine Learning Model Details
-
-### Model Selection & Benchmark
-Three candidate architectures were trained and benchmarked on held-out test splits:
-
-| Model Architecture | Accuracy | Macro F1 | Weighted F1 | Minority Class Performance |
-| :--- | :---: | :---: | :---: | :---: |
-| **Complement Naive Bayes (Selected)** | **90.0%** | **0.7333** | **0.8533** | **1.00 F1 on `Feature` & `Question`** |
-| Multinomial Logistic Regression | 80.0% | 0.4688 | 0.7425 | Underperformed on minority classes |
-| Calibrated Linear SVM | 80.0% | 0.4688 | 0.7425 | Underperformed on minority classes |
-
-### Feature Engineering
-- **Preprocessor:** Preserves markdown code fences (`[CODE_BLOCK]`), tracebacks (`[TRACEBACK]`), strips extraneous punctuation, and normalizes whitespaces.
-- **Vectorizer:** Unigram + Bigram TF-IDF (`ngram_range=(1, 2)`), sublinear TF scaling (`sublinear_tf=True`), fitted strictly on the training split to guarantee zero data leakage.
-
-### Reproduce Training Pipeline
-To retrain and re-benchmark all baseline models from scratch:
-```bash
-python scripts/train_pipeline.py
-```
-
----
-
-## 🖥️ Streamlit Dashboard Walkthrough
-
-The web dashboard is organized into 6 dedicated views:
-
-1. **🏛️ System Overview:** Real-time backend status, model configuration, priority SLA reference table, and recent triage ledger.
-2. **🔍 Issue Analyzer:**
-   - Pre-loaded sample selector with authentic issues from **Pandas**, **VS Code**, **Django**, and **Scikit-learn**.
-   - Interactive title and description inputs.
-   - Live triage execution displaying prediction confidence gauges, category pills, priority badges, SLA countdowns, and maintenance action checklists.
-3. **🐙 GitHub Repo Triage:**
-   - Validates any public or private GitHub repository URL or slug with live metadata preview.
-   - Fetches authentic open or closed issues with pull request exclusion and configurable counts.
-   - Runs full ML category classification, priority heuristics, and severity scoring across all issues.
-   - Provides an interactive search table with multi-factor filters (Category, Priority, State) and deep-dive issue inspection cards with clickable GitHub links.
-4. **📈 Session Analytics:**
-   - Real-time Altair donut chart of category distribution.
-   - Priority tier breakdown bar chart (`P0` through `P4`).
-   - Confidence score histogram and full session ledger table.
-5. **🧠 Model Architecture & Metrics:** Complete transparency view showing active model parameters, TF-IDF vectorizer configuration, evaluation metrics, and canonical class taxonomy.
-6. **⚙️ Settings:** Live FastAPI server connection status, URL configuration, and session history management.
-
----
-
-## 🧪 Testing & Validation
-
-Run the complete 66-test validation suite:
-
-```bash
+```powershell
 python -m unittest discover tests -v
 ```
 
-### Test Coverage Highlights:
-- **`tests/test_foundation.py` (7 tests):** Integrity of backups, settings, file I/O, logging, and original file preservation.
-- **`tests/test_data_pipeline.py` (9 tests):** Label normalization, stringified list regression fixes, text cleaning, and corpus generators.
-- **`tests/test_modeling.py` (6 tests):** TF-IDF feature extraction, classifier training, evaluation metrics calculation, and inference edge-cases.
-- **`tests/test_triage_engine.py` (9 tests):** Priority heuristic scoring, negation handling, workaround dampening, blast radius severity, and urgency detection.
-- **`tests/test_api.py` (13 tests):** FastAPI route validation, request validation, error responses, CORS headers, batch processing, and legacy `/predict` compatibility.
-- **`tests/test_dashboard_client.py` (6 tests):** API client request dispatching, error handling, session state deduplication, and Altair chart generators.
-- **`tests/test_github_integration.py` (16 tests):** GitHub URL parsing & SSRF validation, rate limit handling, PR filtering, normalization, FastAPI `/github/*` routes, and triage execution.
+| Test Module | Coverage | Count |
+| :--- | :--- | :---: |
+| `tests/test_foundation.py` | Backups, settings, file I/O, logging, legacy file preservation | 7 |
+| `tests/test_data_pipeline.py` | Label parsing, normalization, text cleaning, corpus generation | 9 |
+| `tests/test_modeling.py` | TF-IDF leakage prevention, training, comparison, edge cases | 6 |
+| `tests/test_triage_engine.py` | Priority heuristics, negation handling, blast radius, urgency | 9 |
+| `tests/test_api.py` | FastAPI validation, CORS, batch triage, legacy `/predict` | 13 |
+| `tests/test_dashboard_client.py` | API client resilience, session deduplication, Altair charts | 6 |
+| `tests/test_github_integration.py` | URL/SSRF validation, PR filtering, rate limits, GitHub routes | 16 |
+| `tests/test_analytics_intelligence.py` | Metrics, trends, health score, risks, similarity, exports | 16 |
+| `tests/test_production_readiness.py` | CORS rules, secret redaction, rate limiter, probes, Docker/CI checks | 15 |
+| **Total** | | **97** |
 
 ---
 
-## 🔒 Security & Best Practices
+## 🔒 Security Notes
 
-- **Zero Hardcoded Secrets:** Configuration uses `.env` with fallback defaults. API tokens and credentials are never stored in code, logs, or error responses.
-- **SSRF Protection:** Strict hostname verification ensures only `github.com` and official API endpoints can be contacted, actively rejecting internal loopback, intranet, or external hosts.
-- **Safe Serialization:** Replaced unsafe `pickle` in modern pipelines with `joblib` and atomic write file helpers.
-- **Input Sanitization:** Robust regex-based cleaners prevent injection attacks and handle empty, non-English, or punctuation-only submissions gracefully.
+- **Secret Redaction:** `SensitiveDataFilter` automatically strips GitHub PATs (`ghp_*`, `github_pat_*`) and `Authorization` tokens from logs before output.
+- **SSRF Prevention:** `parse_github_repo_url` strictly limits outbound GitHub requests to `github.com`, `www.github.com`, and `api.github.com`.
+- **Non-Root Containers:** Both Docker images run as unprivileged `appuser` and exclude `.env*`, `backup/`, and legacy credential scripts via `.dockerignore`.
+- **Sanitized Error Responses:** HTTP 500 handlers log details internally and return generic JSON error payloads to clients without stack traces or filesystem paths.
+
+---
+
+## 🖼️ Dashboard Views & Screenshots
+
+> Run both servers locally (`uvicorn` on `:8000` and `streamlit` on `:8501`) and open `http://localhost:8501` to view each section:
+1. **Dashboard Overview:** Backend connectivity status pill, session metrics, and recent triage ledger.
+2. **Issue Analyzer:** Curated real-world issue presets, confidence gauge, priority SLA badge, and maintainer action checklist.
+3. **GitHub Repo Triage:** Live repository validation card, state/count filters, category/priority charts, and searchable issue explorer.
+4. **Repository Intelligence & Analytics:** 0–100 Health Score card, AI Executive Briefing, time-series trajectory line chart, backlog risk accordions, duplicate cards, and CSV/JSON download buttons.
+5. **Model Information & Settings:** Live model hyperparameters, benchmark table, API URL config, and diagnostic ping test.
+
+---
+
+## ⚠️ Known Limitations
+
+- The supervised ML classifier was trained on a compact multi-repository corpus (48 issues); rare categories benefit from periodic retraining as more labelled data is collected.
+- Priority (`P0–P4`), severity, urgency, and Repository Health Scores are transparent rule-based heuristics (`is_heuristic: true`), not ML ground-truth classifiers.
+- In-memory rate limiting and GitHub TTL caching are process-local (`WORKERS=1`); multi-worker horizontal scaling should swap in Redis-backed stores.
 
 ---
 
 ## 📜 License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License.

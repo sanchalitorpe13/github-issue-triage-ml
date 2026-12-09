@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 import streamlit as st
 
-from app.client import get_logger
+from src.triage_ml.utils.logger import get_logger
 from app.ui.charts import (
     render_category_chart,
     render_confidence_chart,

@@ -43,9 +43,13 @@ def render_settings_page() -> None:
             save_clicked = st.form_submit_button("💾 Save Settings", use_container_width=True)
 
     if save_clicked:
-        st.session_state["api_url"] = new_url.rstrip("/")
-        st.session_state["api_timeout"] = new_timeout
-        st.success("Settings updated successfully!")
+        cleaned_url = new_url.strip().rstrip("/")
+        if not (cleaned_url.startswith("http://") or cleaned_url.startswith("https://")):
+            st.error("API Base URL must start with http:// or https://")
+        else:
+            st.session_state["api_url"] = cleaned_url
+            st.session_state["api_timeout"] = new_timeout
+            st.success("Settings updated successfully!")
 
     # Test Connection Section
     st.markdown("<hr style='border-color: #1E293B; margin: 24px 0;'>", unsafe_allow_html=True)
